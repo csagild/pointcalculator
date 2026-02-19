@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Point Beregner</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #e6e6e6; /* Lysegrå baggrund */
+      margin: 0;
+      padding: 24px;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      background: white;
+      padding: 22px;
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+      width: min(1100px, 96vw);
+    }
+    h1 { margin: 0 0 14px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 950px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: #fafbfc;
+      border: 1px solid #e6eaee;
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    label { display: block; margin: 10px 0 6px; }
+
+    input[type="number"], button {
+      width: 100%;
+      padding: 10px;
+      font-size: 16px;
+      box-sizing: border-box;
+    }
+
+    button {
+      margin-top: 10px;
+      background: #2d89ef;
+      color: white;
+      border: none;
+      cursor: pointer;
+      border-radius: 6px;
+    }
+
+    button:hover { background: #1b5fa7; }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .row > * { flex: 1; }
+
+    .valueBadge {
+      flex: 0 0 auto;
+      font-weight: 700;
+      background: #fff;
+      border: 1px solid #e6eaee;
+      border-radius: 999px;
+      padding: 6px 10px;
+      min-width: 92px;
+      text-align: center;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      margin: 6px 0 0;
+    }
+
+    .result {
+      margin-top: 12px;
+      font-size: 16px;
+      line-height: 1.6;
+    }
+
+    canvas { width: 100% !important; height: 520px !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Point Beregner</h1>
+
+    <div class="grid">
+      <div class="card">
+        <div class="row">
+          <div>
+            <label for="rSlider">Rating (slider):</label>
+            <input type="range" id="rSlider" min="1000" max="3000" step="1" value="1800" />
+          </div>
+          <div class="valueBadge" id="sliderValue">1800</div>
+        </div>
+
+        <label for="rNumber">Rating (indtast):</label>
+        <input type="number" id="rNumber" min="0" step="1" value="1800" />
+
+        <button id="calcBtn">Beregn</button>
+
+        <div class="result" id="result"></div>
+      </div>
+
+      <div class="card">
+        <canvas id="pointsChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script>
+    function points5v5(r) {
+      return ((1651.94 - 475) / (1 + 2500000 * Math.exp(-0.009 * r)) + 475) * 1.5;
+    }
+
+    function calcAll(r) {
+      const p5 = points5v5(r);
+      return {
+        p5,
+        p3: p5 * 0.88,
+        p2: p5 * 0.76
+      };
+    }
+
+    function renderResult(r) {
+      const { p5, p3, p2 } = calcAll(r);
+      document.getElementById("result").innerHTML = `
+        <strong>Rating:</strong> ${r}<br>
+        <strong>5v5:</strong> ${p5.toFixed(2)} point<br>
+        <strong>3v3:</strong> ${p3.toFixed(2)} point<br>
+        <strong>2v2:</strong> ${p2.toFixed(2)} point
+      `;
+    }
+
+    const labels = [];
+    const data5 = [];
+    const data3 = [];
+    const data2 = [];
+
+    const start = 1000, end = 3000, step = 25;
+    for (let r = start; r <= end; r += step) {
+      labels.push(r);
+      const { p5, p3, p2 } = calcAll(r);
+      data5.push(p5);
+      data3.push(p3);
+      data2.push(p2);
+    }
+
+    function markerDataFor(r) {
+      const { p5, p3, p2 } = calcAll(r);
+      return {
+        m5: [{ x: r, y: p5 }],
+        m3: [{ x: r, y: p3 }],
+        m2: [{ x: r, y: p2 }]
+      };
+    }
+
+    const initialR = 1800;
+    const initialMarkers = markerDataFor(initialR);
+
+    const ctx = document.getElementById("pointsChart").getContext("2d");
+    const chart = new Chart(ctx, {
+      data: {
+        datasets: [
+          {
+            type: "line",
+            label: "5v5 points",
+            data: labels.map((x, i) => ({ x, y: data5[i] })),
+            parsing: false,
+            tension: 0.25,
+            pointRadius: 0,
+            borderWidth: 2
+          },
+          {
+            type: "line",
+            label: "3v3 points (0,88×)",
+            data: labels.map((x, i) => ({ x, y: data3[i] })),
+            parsing: false,
+            tension: 0.25,
+            pointRadius: 0,
+            borderWidth: 2
+          },
+          {
+            type: "line",
+            label: "2v2 points (0,76×)",
+            data: labels.map((x, i) => ({ x, y: data2[i] })),
+            parsing: false,
+            tension: 0.25,
+            pointRadius: 0,
+            borderWidth: 2
+          },
+          {
+            type: "scatter",
+            label: "Valgt rating • 5v5",
+            data: initialMarkers.m5,
+            parsing: false,
+            pointRadius: 6
+          },
+          {
+            type: "scatter",
+            label: "Valgt rating • 3v3",
+            data: initialMarkers.m3,
+            parsing: false,
+            pointRadius: 6
+          },
+          {
+            type: "scatter",
+            label: "Valgt rating • 2v2",
+            data: initialMarkers.m2,
+            parsing: false,
+            pointRadius: 6
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "nearest", intersect: false },
+        plugins: {
+          legend: { position: "top" }
+        },
+        scales: {
+          x: {
+            type: "linear",
+            min: 1000,
+            max: 3000,
+            title: { display: true, text: "Rating (r)" },
+            ticks: { stepSize: 100 }
+          },
+          y: {
+            title: { display: true, text: "Points" },
+            beginAtZero: false
+          }
+        }
+      }
+    });
+
+    const rSlider = document.getElementById("rSlider");
+    const rNumber = document.getElementById("rNumber");
+    const sliderValue = document.getElementById("sliderValue");
+    const calcBtn = document.getElementById("calcBtn");
+
+    function setRating(r) {
+      r = Math.round(r);
+      rSlider.value = Math.min(3000, Math.max(1000, r));
+      rNumber.value = r;
+      sliderValue.textContent = rSlider.value;
+
+      renderResult(r);
+
+      const markers = markerDataFor(r);
+      chart.data.datasets[3].data = markers.m5;
+      chart.data.datasets[4].data = markers.m3;
+      chart.data.datasets[5].data = markers.m2;
+      chart.update("none");
+    }
+
+    setRating(initialR);
+
+    rSlider.addEventListener("input", () => {
+      setRating(parseInt(rSlider.value, 10));
+    });
+
+    rNumber.addEventListener("input", () => {
+      const r = parseFloat(rNumber.value);
+      if (Number.isFinite(r)) setRating(r);
+    });
+
+    calcBtn.addEventListener("click", () => {
+      const r = parseFloat(rNumber.value);
+      if (Number.isFinite(r)) setRating(r);
+    });
+  </script>
+</body>
+</html>
